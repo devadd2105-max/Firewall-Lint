@@ -1,0 +1,25 @@
+Firewall-Lint report for samples/docker-host.rules
+23 rules in filter/INPUT (DROP, 2 rules), filter/FORWARD (DROP, 5 rules), filter/OUTPUT (ACCEPT, 0 rules), filter/DOCKER (-, 2 rules), filter/DOCKER-ISOLATION-STAGE-1 (-, 1 rules), filter/DOCKER-USER (-, 1 rules), filter/ufw-before-input (-, 5 rules), filter/ufw-user-input (-, 3 rules), nat/PREROUTING (ACCEPT, 1 rules), nat/POSTROUTING (ACCEPT, 1 rules), nat/DOCKER (-, 2 rules)
+
+4 findings: 1 high, 2 medium, 1 low
+
+!! [too broad] filter/DOCKER rule 1 (line 18)
+   -A DOCKER -d 172.17.0.2/32 ! -i docker0 -o docker0 -p tcp -m tcp --dport 6379 -j ACCEPT
+   Opens Redis (6379) to the whole internet.
+   fix: Limit it with -s to the addresses that need it (an office range or a VPN), or put it behind a VPN.
+
+!  [too broad] filter/FORWARD rule 5 (line 17)
+   -A FORWARD -i docker0 ! -o docker0 -j ACCEPT
+   Accepts every new connection, on every port and protocol, from any address arriving on docker0.
+   fix: Replace it with rules for the specific ports you need.
+
+!  [too broad] filter/ufw-user-input rule 1 (line 27)
+   -A ufw-user-input -p tcp -m tcp --dport 22 -m comment --comment "\'dapp_OpenSSH\'" -j ACCEPT
+   Opens SSH (22) to the whole internet.
+   fix: Limit it with -s to the addresses that need it (an office range or a VPN), or put it behind a VPN.
+
+.  [redundant] filter/ufw-user-input rule 2 (line 28)
+   -A ufw-user-input -s 192.168.1.0/24 -p tcp -m tcp --dport 22 -j ACCEPT
+   Never used: rule 1 already does the same thing for every packet this rule matches.
+   because of: -A ufw-user-input -p tcp -m tcp --dport 22 -m comment --comment "\'dapp_OpenSSH\'" -j ACCEPT
+   fix: Delete it.

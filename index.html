@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Firewall-Lint: Finds firewall rules that never run, do nothing, or open too much</title>
+<meta name="description" content="Firewall-Lint reads iptables-save output and finds rules that can never run because earlier rules catch their packets, rules that do nothing, ports open to the whole internet, and chains that let in anything nobody wrote a rule for. Each finding names the rule, the reason and the fix. Python 3.10+ with no other packages.">
+<meta name="author" content="Balamurugan Devadarshan">
+<meta name="theme-color" content="#060b1f">
+<meta property="og:title" content="Firewall-Lint: Finds firewall rules that never run, do nothing, or open too much">
+<meta property="og:description" content="Firewall-Lint reads iptables-save output and finds rules that can never run because earlier rules catch their packets, rules that do nothing, ports open to the whole internet, and chains that let in anything nobody wrote a rule for. Each finding names the rule, the reason and the fix. Python 3.10+ with no other packages.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/terminal.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <a class="who" href="https://devadd2105-max.github.io/"><span class="logo">BD</span><span><b>devadarshan</b>@sec:~/firewall-lint</span></a>
+  <nav class="nav" aria-label="On this page"><a href="#finds">what it finds</a><a href="#run">run it</a><a href="#how">how it works</a><a href="#results">results</a><a href="#limits">honest limits</a></nav>
+</div></header>
+<main id="main" class="wrap">
+  <div class="term">
+    <div class="tb" aria-hidden="true"><i></i><i></i><i></i><span>~/firewall-lint — bash</span></div>
+    <div class="body">
+      <p class="prompt" aria-hidden="true"><b>$</b> ./firewall-lint --about<span class="cursor"></span></p>
+      <h1>Firewall-Lint</h1>
+      <p class="tagline">Finds firewall rules that never run, do nothing, or open too much</p>
+      <p class="summary">Firewall-Lint reads iptables-save output and finds rules that can never run because earlier rules catch their packets, rules that do nothing, ports open to the whole internet, and chains that let in anything nobody wrote a rule for. Each finding names the rule, the reason and the fix. Python 3.10+ with no other packages.</p>
+      <ul class="chips" aria-label="ATT&amp;CK techniques and tools"><li>Computer networks</li><li>iptables</li><li>Firewall audit</li><li>Python stdlib only</li></ul>
+      <div class="actions">
+        <a class="btn pri" href="https://github.com/devadd2105-max/Firewall-Lint">View the code</a>
+        <a class="btn sec" href="#run">Run it</a>
+      </div>
+    </div>
+  </div>
+  <ul class="stats" aria-label="Key results"><li class="stat"><div class="v">0</div><div class="l">claims disproved</div><div class="n">of 1,993 on 100 held-out rulesets</div></li><li class="stat"><div class="v">428/428</div><div class="l">planted mistakes</div><div class="n">found on held-out rulesets</div></li><li class="stat"><div class="v">20,000</div><div class="l">damaged files</div><div class="n">no unhandled errors</div></li><li class="stat"><div class="v">6</div><div class="l">kinds of finding</div><div class="n">with a fix for each</div></li></ul>
+  <section id="finds" aria-labelledby="h-finds"><h2 id="h-finds">what it finds</h2><div class="tbl"><table><thead><tr><th scope="col">Finding</th><th scope="col">Meaning</th></tr></thead><tbody><tr><td>Shadowed</td><td>Never used: earlier rules, alone or together, catch all its packets and do something different</td></tr><tr><td>Redundant</td><td>Never used, or deleting it changes nothing</td></tr><tr><td>Too broad</td><td>Anyone can reach SSH, Remote Desktop, databases, Redis and other admin ports, or every port</td></tr><tr><td>Default allow</td><td>INPUT or FORWARD lets in anything no rule mentions</td></tr><tr><td>No return traffic</td><td>Replies are dropped because ESTABLISHED,RELATED is never accepted</td></tr><tr><td>Overlap</td><td>Two rules partly overlap with opposite actions, so order decides</td></tr></tbody></table></div></section><section id="run" aria-labelledby="h-run"><h2 id="h-run">run it</h2><pre><code><span class="p">$ </span>python -m fwlint check samples/office.rules --verify
+<span class="p">$ </span>python -m fwlint trace samples/office.rules --src 203.0.113.9 --dport 22
+<span class="cm"># your own machine, read only</span>
+<span class="p">$ </span>sudo iptables-save | python -m fwlint check /dev/stdin</code></pre><ul class="log"><li><span class="tag warn">high</span><span>rule 5 never used: rule 4 (ACCEPT) already matches every packet this DROP rule would</span></li><li><span class="tag warn">high</span><span>rule 8 opens MySQL (3306) to the whole internet</span></li><li><span class="tag info">low</span><span>rule 2 not needed: rule 6 further down does the same thing</span></li></ul></section><section id="how" aria-labelledby="h-how"><h2 id="h-how">how it works</h2><p>Every condition is stored as a set of number ranges, so whether one rule catches everything another does becomes a question about ranges. For rules hidden by several others together, Firewall-Lint cuts each earlier rule's region out of the later rule's and checks whether anything is left. Conditions it cannot model are kept as unknown, so they can never hide another rule.</p></section><section id="results" aria-labelledby="h-results"><h2 id="h-results">results</h2><div class="tbl"><table><thead><tr><th scope="col">Test</th><th scope="col">Result</th></tr></thead><tbody><tr><td>Claims checked by an independent packet-walking verifier, 100 held-out rulesets</td><td>1,993 claims, 0 disproved</td></tr><tr><td>Planted mistakes, including rules hidden by two rules together</td><td>428 of 428 found</td></tr><tr><td>Rules the verifier never saw win</td><td>1,746 of 1,749 reported</td></tr><tr><td>Damaged rule files</td><td>20,000, every one parsed or refused with a reason</td></tr></tbody></table></div></section><section id="limits" aria-labelledby="h-limits"><h2 id="h-limits">honest limits</h2><div class="callout">The verifier tests many packets, not every packet. Only the filter table is judged, interfaces are compared by name, nftables is not supported, and the practice rulesets were written by the same person as the checks. <strong>Check each finding against what the firewall is meant to do.</strong></div></section><section id="safety" aria-labelledby="h-safety"><h2 id="h-safety">safety</h2><p>Firewall-Lint only reads text. It never changes a firewall or sends packets.</p></section>
+</main>
+<footer><div class="wrap">
+  <span>Built by Balamurugan <b>Devadarshan</b></span>
+  <span><a href="https://devadd2105-max.github.io/">Portfolio</a> · <a href="https://github.com/devadd2105-max/Firewall-Lint">Source on GitHub</a></span>
+</div></footer>
+</body>
+</html>

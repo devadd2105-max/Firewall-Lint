@@ -1,0 +1,173 @@
+{
+ "name": "Firewall-Lint",
+ "slug": "firewall-lint",
+ "repo": "devadd2105-max/Firewall-Lint",
+ "tagline": "Finds firewall rules that never run, do nothing, or open too much",
+ "banner_tagline": "iptables rules in, the mistakes and their fixes out",
+ "summary": "Firewall-Lint reads iptables-save output and finds rules that can never run because earlier rules catch their packets, rules that do nothing, ports open to the whole internet, and chains that let in anything nobody wrote a rule for. Each finding names the rule, the reason and the fix. Python 3.10+ with no other packages.",
+ "chips": [
+  "Computer networks",
+  "iptables",
+  "Firewall audit",
+  "Python stdlib only"
+ ],
+ "stats": [
+  {
+   "value": "0",
+   "label": "claims disproved",
+   "note": "of 1,993 on 100 held-out rulesets"
+  },
+  {
+   "value": "428/428",
+   "label": "planted mistakes",
+   "note": "found on held-out rulesets"
+  },
+  {
+   "value": "20,000",
+   "label": "damaged files",
+   "note": "no unhandled errors"
+  },
+  {
+   "value": "6",
+   "label": "kinds of finding",
+   "note": "with a fix for each"
+  }
+ ],
+ "sections": [
+  {
+   "id": "finds",
+   "title": "what it finds",
+   "blocks": [
+    {
+     "type": "table",
+     "head": [
+      "Finding",
+      "Meaning"
+     ],
+     "rows": [
+      [
+       "Shadowed",
+       "Never used: earlier rules, alone or together, catch all its packets and do something different"
+      ],
+      [
+       "Redundant",
+       "Never used, or deleting it changes nothing"
+      ],
+      [
+       "Too broad",
+       "Anyone can reach SSH, Remote Desktop, databases, Redis and other admin ports, or every port"
+      ],
+      [
+       "Default allow",
+       "INPUT or FORWARD lets in anything no rule mentions"
+      ],
+      [
+       "No return traffic",
+       "Replies are dropped because ESTABLISHED,RELATED is never accepted"
+      ],
+      [
+       "Overlap",
+       "Two rules partly overlap with opposite actions, so order decides"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "run",
+   "title": "run it",
+   "blocks": [
+    {
+     "type": "code",
+     "lines": [
+      "$ python -m fwlint check samples/office.rules --verify",
+      "$ python -m fwlint trace samples/office.rules --src 203.0.113.9 --dport 22",
+      "# your own machine, read only",
+      "$ sudo iptables-save | python -m fwlint check /dev/stdin"
+     ]
+    },
+    {
+     "type": "log",
+     "items": [
+      {
+       "tag": "warn",
+       "label": "high",
+       "text": "rule 5 never used: rule 4 (ACCEPT) already matches every packet this DROP rule would"
+      },
+      {
+       "tag": "warn",
+       "label": "high",
+       "text": "rule 8 opens MySQL (3306) to the whole internet"
+      },
+      {
+       "tag": "info",
+       "label": "low",
+       "text": "rule 2 not needed: rule 6 further down does the same thing"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "how",
+   "title": "how it works",
+   "blocks": [
+    {
+     "type": "p",
+     "text": "Every condition is stored as a set of number ranges, so whether one rule catches everything another does becomes a question about ranges. For rules hidden by several others together, Firewall-Lint cuts each earlier rule's region out of the later rule's and checks whether anything is left. Conditions it cannot model are kept as unknown, so they can never hide another rule."
+    }
+   ]
+  },
+  {
+   "id": "results",
+   "title": "results",
+   "blocks": [
+    {
+     "type": "table",
+     "head": [
+      "Test",
+      "Result"
+     ],
+     "rows": [
+      [
+       "Claims checked by an independent packet-walking verifier, 100 held-out rulesets",
+       "1,993 claims, 0 disproved"
+      ],
+      [
+       "Planted mistakes, including rules hidden by two rules together",
+       "428 of 428 found"
+      ],
+      [
+       "Rules the verifier never saw win",
+       "1,746 of 1,749 reported"
+      ],
+      [
+       "Damaged rule files",
+       "20,000, every one parsed or refused with a reason"
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "limits",
+   "title": "honest limits",
+   "blocks": [
+    {
+     "type": "callout",
+     "text": "The verifier tests many packets, not every packet. Only the filter table is judged, interfaces are compared by name, nftables is not supported, and the practice rulesets were written by the same person as the checks. **Check each finding against what the firewall is meant to do.**"
+    }
+   ]
+  },
+  {
+   "id": "safety",
+   "title": "safety",
+   "blocks": [
+    {
+     "type": "p",
+     "text": "Firewall-Lint only reads text. It never changes a firewall or sends packets."
+    }
+   ]
+  }
+ ]
+}

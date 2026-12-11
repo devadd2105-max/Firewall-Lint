@@ -1,0 +1,20 @@
+# A small office server's firewall, written with mistakes on purpose.
+*filter
+:INPUT ACCEPT [0:0]
+:FORWARD DROP [0:0]
+:OUTPUT ACCEPT [0:0]
+-A INPUT -i lo -j ACCEPT
+-A INPUT -p tcp -m tcp --dport 80 -j ACCEPT
+-A INPUT -p tcp -m tcp --dport 443 -j ACCEPT
+-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT
+-A INPUT -s 203.0.113.0/24 -p tcp -m tcp --dport 22 -m comment --comment "block the scanner range" -j DROP
+-A INPUT -p tcp -m multiport --dports 80,443,8080 -j ACCEPT
+-A INPUT -s 192.168.10.0/24 -p tcp -m tcp --dport 3306 -j ACCEPT
+-A INPUT -p tcp -m tcp --dport 3306 -j ACCEPT
+-A INPUT -s 192.168.10.0/24 -p tcp -m tcp --dport 445 -j ACCEPT
+-A INPUT -s 192.168.10.0/24 -p udp -m udp --dport 161 -j ACCEPT
+-A INPUT -s 192.168.10.0/24 -j ACCEPT
+-A INPUT -p icmp -j ACCEPT
+-A FORWARD -s 192.168.10.0/24 -o eth0 -j ACCEPT
+-A FORWARD -p tcp -m tcp --dport 1000:65535 -j ACCEPT
+COMMIT

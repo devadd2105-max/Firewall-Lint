@@ -1,0 +1,17 @@
+# Firewall-Lint report
+
+File: `samples/office.rules`, 14 rules
+
+| Severity | Kind | Where | Rule | What and fix |
+|---|---|---|---|---|
+| high | default allow | filter/INPUT |  | The INPUT chain lets in anything no rule mentions (policy ACCEPT, and no final drop rule). Fix: Set the policy to DROP (`iptables -P INPUT DROP`) after allowing what you need, or end the chain with `-j DROP`. |
+| high | shadowed | filter/INPUT rule 5 (line 10) | `-A INPUT -s 203.0.113.0/24 -p tcp -m tcp --dport 22 -m comment --comment "block the scanner range" -j DROP` | Never used: rule 4 (ACCEPT) already matches every packet this DROP rule would. Fix: Move it above rule 4, or delete it if rule 4 is what you meant. |
+| high | too broad | filter/INPUT rule 8 (line 13) | `-A INPUT -p tcp -m tcp --dport 3306 -j ACCEPT` | Opens MySQL (3306) to the whole internet. Fix: Limit it with -s to the addresses that need it (an office range or a VPN), or put it behind a VPN. |
+| high | too broad | filter/FORWARD rule 2 (line 19) | `-A FORWARD -p tcp -m tcp --dport 1000:65535 -j ACCEPT` | Opens Remote Desktop (3389), VNC (5900), MySQL (3306), PostgreSQL (5432), SQL Server (1433) to the whole internet. The rule opens 64536 ports in total. Fix: Limit it with -s to the addresses that need it (an office range or a VPN), or put it behind a VPN. |
+| medium | no return traffic | filter/FORWARD |  | No rule in FORWARD accepts ESTABLISHED,RELATED traffic, so replies to connections it forwards will be dropped by the DROP policy. Fix: Add `-A FORWARD -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT` near the top. |
+| medium | too broad | filter/INPUT rule 4 (line 9) | `-A INPUT -p tcp -m tcp --dport 22 -j ACCEPT` | Opens SSH (22) to the whole internet. Fix: Limit it with -s to the addresses that need it (an office range or a VPN), or put it behind a VPN. |
+| low | redundant | filter/INPUT rule 2 (line 7) | `-A INPUT -p tcp -m tcp --dport 80 -j ACCEPT` | Not needed: rule 6 further down does the same thing for every packet this rule matches, and nothing in between treats them differently. Fix: Delete it, unless you keep it on purpose to make the order clearer. |
+| low | redundant | filter/INPUT rule 3 (line 8) | `-A INPUT -p tcp -m tcp --dport 443 -j ACCEPT` | Not needed: rule 6 further down does the same thing for every packet this rule matches, and nothing in between treats them differently. Fix: Delete it, unless you keep it on purpose to make the order clearer. |
+| low | redundant | filter/INPUT rule 7 (line 12) | `-A INPUT -s 192.168.10.0/24 -p tcp -m tcp --dport 3306 -j ACCEPT` | Not needed: rule 8 further down does the same thing for every packet this rule matches, and nothing in between treats them differently. Fix: Delete it, unless you keep it on purpose to make the order clearer. |
+| low | redundant | filter/INPUT rule 9 (line 14) | `-A INPUT -s 192.168.10.0/24 -p tcp -m tcp --dport 445 -j ACCEPT` | Not needed: rule 11 further down does the same thing for every packet this rule matches, and nothing in between treats them differently. Fix: Delete it, unless you keep it on purpose to make the order clearer. |
+| low | redundant | filter/INPUT rule 10 (line 15) | `-A INPUT -s 192.168.10.0/24 -p udp -m udp --dport 161 -j ACCEPT` | Not needed: rule 11 further down does the same thing for every packet this rule matches, and nothing in between treats them differently. Fix: Delete it, unless you keep it on purpose to make the order clearer. |
